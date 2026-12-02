@@ -75,8 +75,10 @@ img{max-width:100%}
  a[style*="border-radius: 999px"]:not([aria-label]):hover{transform:translateY(-3px);box-shadow:0 8px 24px rgba(201,184,222,.22),0 0 0 1px rgba(201,184,222,.35)}
  article,#voice div:has(> audio){transition:transform .45s ease,box-shadow .45s ease,border-color .45s ease}
  article:hover,#voice div:has(> audio):hover{transform:translateY(-6px);box-shadow:0 18px 40px rgba(0,0,0,.35),0 0 28px rgba(201,184,222,.12);border-color:#6E6288!important}
- #books img{transition:transform .6s ease,box-shadow .6s ease}
- #books img:hover{transform:perspective(900px) rotateY(-5deg) rotateX(2deg) scale(1.02);box-shadow:0 36px 70px rgba(0,0,0,.55),0 0 40px rgba(240,160,90,.18)}
+ #books .cover-fx{transition:transform .6s ease}
+ #books img{transition:box-shadow .6s ease}
+ #books .cover-fx:hover{transform:perspective(900px) rotateY(-5deg) rotateX(2deg) scale(1.02)}
+ #books .cover-fx:hover img{box-shadow:0 36px 70px rgba(0,0,0,.55),0 0 40px rgba(240,160,90,.18)}
  #books a[aria-label]:hover{animation:wiggle .7s ease}
  @keyframes wiggle{0%,100%{rotate:0deg}25%{rotate:-6deg}50%{rotate:5deg}75%{rotate:-2deg}}
 }
@@ -202,7 +204,7 @@ html,body{overflow-x:clip}
 <div style="position: relative; max-width: 1240px; margin: 0 auto; padding: 112px 32px; display: flex; flex-wrap: wrap; align-items: center; gap: 80px">
 <div style="flex: 0 1 380px; min-width: 0; display: flex; justify-content: center">
 <div style="position: relative; width: 100%; max-width: 340px">
-<img loading="lazy" decoding="async" src="../images/bound-heart-cover.webp" alt="Konzept-Cover für Bound Heart: Traces of Memory, ein anatomisches Herz mit einem Riss in der Mitte, umrahmt von dunklen Ranken" style="display: block; width: 100%; height: auto; aspect-ratio: 1410 / 2250; object-fit: cover; border-radius: 4px; box-shadow: 0 28px 60px rgba(0, 0, 0, 0.5)">
+<div class="cover-fx" style="position: relative"><img loading="lazy" decoding="async" src="../images/bound-heart-cover.webp" alt="Konzept-Cover für Bound Heart: Traces of Memory, ein anatomisches Herz mit einem Riss in der Mitte, umrahmt von dunklen Ranken" style="display: block; width: 100%; height: auto; aspect-ratio: 1410 / 2250; object-fit: cover; border-radius: 4px; box-shadow: 0 28px 60px rgba(0, 0, 0, 0.5)"><canvas aria-hidden="true" data-base="../" style="position: absolute; pointer-events: none"></canvas></div>
 <a href="mailto:hello@violacoberhoffer.com?subject=Bound%20Heart%20%E2%80%93%20Anfrage%20Agentur" aria-label="Auf Agentursuche – E-Mail an Viola" style="position: absolute; right: -44px; top: -36px; width: 136px; height: 136px; border-radius: 999px; background: #141221; display: flex; align-items: center; justify-content: center; text-decoration: none; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45)">
 <span style="width: 120px; height: 120px; box-sizing: border-box; border-radius: 999px; border: 1px solid #8A7CA6; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center; font-family: 'Cormorant Garamond', Georgia, serif; color: #EFE6D6">
 <span style="font-size: 14px; font-weight: 600; letter-spacing: 0.18em; text-transform: uppercase">Auf</span>
@@ -568,7 +570,7 @@ html,body{overflow-x:clip}
     var list=[f.querySelector(':scope > svg')].concat(Array.prototype.slice.call(f.querySelectorAll(':scope > blockquote > span')),[f.querySelector(':scope > figcaption'),f.querySelector(':scope > svg:last-of-type')]);
     list.forEach(function(el,i){ if(el && items.indexOf(el)<0){ el.classList.add(el.tagName.toLowerCase()==='svg'?'rv-soft':'rv'); el.style.setProperty('--d',(i*0.32)+'s'); items.push(el);} });
   });
-  q('main h2, section h2, section h3, article, #books img, #voice audio').forEach(function(el){
+  q('main h2, section h2, section h3, article, #books .cover-fx, #voice audio').forEach(function(el){
     var t=el.tagName.toLowerCase()==='audio'?el.parentElement:el;
     if(items.indexOf(t)<0){t.classList.add('rv');items.push(t);}
   });
@@ -681,6 +683,42 @@ html,body{overflow-x:clip}
     });
   });
   function alertBox(f){var m=f.querySelector('.fx-err');if(!m){m=document.createElement('p');m.className='fx-err';m.setAttribute('role','alert');m.style.cssText='margin:0;font-size:14px;color:#F3B9A6';f.appendChild(m)}m.innerHTML='Das hat leider nicht geklappt. Bitte versuch es noch einmal oder schreib mir an <a href="mailto:hello@violacoberhoffer.com">hello@violacoberhoffer.com</a>.'}
+})();
+</script>
+<script>
+(function(){
+  var wrap=document.querySelector('.cover-fx');if(!wrap)return;
+  if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+  var c=wrap.querySelector('canvas');var base=c.getAttribute('data-base');
+  // Herz-Ausschnitt im Cover (Pixel im 760x1213-Cover), Rand für das Ausdehnen
+  var W=495,H=768,PAD=40,CW=760,CH=1213,HX=132,HY=229;
+  c.width=W+2*PAD;c.height=H+2*PAD;
+  c.style.left=((HX-PAD)/CW*100)+'%';c.style.top=((HY-PAD)/CH*100)+'%';c.style.width=((W+2*PAD)/CW*100)+'%';c.style.height=((H+2*PAD)/CH*100)+'%';
+  var x=c.getContext('2d'),src,map,out,running=false,raf=0,last=0;
+  function load(s){return new Promise(function(r,j){var i=new Image();i.onload=function(){r(i)};i.onerror=j;i.src=s})}
+  function start(){if(src){running=true;raf=requestAnimationFrame(frame);return}
+    Promise.all([load(base+'images/heart-fx.webp'),load(base+'images/heart-cracks.webp')]).then(function(a){
+      var o=document.createElement('canvas');o.width=W;o.height=H;var ox=o.getContext('2d');
+      ox.drawImage(a[0],0,0);src=ox.getImageData(0,0,W,H).data;ox.clearRect(0,0,W,H);ox.drawImage(a[1],0,0);map=ox.getImageData(0,0,W,H).data;
+      out=x.createImageData(W,H);running=true;raf=requestAnimationFrame(frame)}).catch(function(){});}
+  var BEAT=1150,cx=250,TOP=230;
+  function beat(ms){var t=(ms%BEAT)/BEAT;function g(c,w){return Math.exp(-Math.pow((t-c)/w,2))}return Math.min(1,g(.08,.055)+g(.24,.06)*0.7)}
+  function frame(ms){if(!running)return;raf=requestAnimationFrame(frame);if(ms-last<33)return;last=ms;
+    var k=beat(ms),slow=0.5-0.5*Math.cos(ms/6000*2*Math.PI),open=0.6+1.9*slow+0.9*k,flick=0.75+0.25*Math.sin(ms/90)*Math.sin(ms/53);
+    var d=out.data;d.fill(0);
+    for(var y=0;y<H;y++){var v=Math.max(0,Math.min(1,(y-TOP)/360)),f=Math.sin(v*Math.PI*0.85)*0.9+0.1;
+      var s=1+0.05*k*f,sy=TOP+(y-TOP)/(1+0.035*k*Math.min(1,v*1.2)),iy=sy|0;if(iy<0||iy>=H)continue;
+      for(var X=0;X<W;X++){var ix=(cx+(X-cx)/s)|0;if(ix<0||ix>=W)continue;var mi=(iy*W+ix)*4;if(src[mi+3]<8)continue;
+        var dist=map[mi]/20,di=(y*W+X)*4;
+        if(dist<open&&src[mi+3]>200){var depth=1-dist/Math.max(open,.01),e=Math.pow(depth,5)*flick*(0.3+0.7*slow);
+          d[di]=8+85*e;d[di+1]=2+10*e;d[di+2]=8+6*e;d[di+3]=255;continue}
+        if(dist<open+10){var push=open*Math.max(0,1-(dist-open)/10),ux=(map[mi+1]-128)/127,uy=(map[mi+2]-128)/127,
+          jx=Math.round(ix-ux*push),jy=Math.round(iy-uy*push);if(jx>=0&&jy>=0&&jx<W&&jy<H){var ni=(jy*W+jx)*4;if(map[ni]/20>=open*0.6)mi=ni}}
+        var rim=dist<open+3?0.72+0.28*(dist-open)/3:1,sh=(1+0.05*k*f)*rim;
+        d[di]=Math.min(255,src[mi]*sh);d[di+1]=src[mi+1]*rim;d[di+2]=src[mi+2]*rim;d[di+3]=src[mi+3]}}
+    x.clearRect(0,0,c.width,c.height);x.putImageData(out,PAD,PAD);
+    c.style.filter='drop-shadow(0 0 '+(6+14*k).toFixed(1)+'px rgba(255,70,90,'+(0.12+0.3*k).toFixed(2)+'))';}
+  if('IntersectionObserver' in window){new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting)start();else{running=false;cancelAnimationFrame(raf)}})},{rootMargin:'100px'}).observe(wrap)}else start();
 })();
 </script>
 </body>
